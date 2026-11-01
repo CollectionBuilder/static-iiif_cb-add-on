@@ -1,0 +1,136 @@
+# static-iiif_cb-add-on
+
+CollectionBuilder-CSV Add-on: Static IIIF
+
+This repository provides template files to publish a CollectionBuilder-CSV collection as IIIF, with no image server, and to show the items in a IIIF viewer. The files in this directory structure can be copied directly into a CB-CSV repository to add the new features.
+
+*note: only compatible with CB-CSV out of the box, not other templates.*
+
+[日本語版はこちら (README.ja.md)](README.ja.md)
+
+## Static IIIF
+
+[IIIF](https://iiif.io/) is a set of open standards for sharing images of cultural heritage. A IIIF *manifest* describes one item and its images, so that any IIIF viewer ([Universal Viewer](https://universalviewer.io/), [Mirador](https://projectmirador.org/)) or tool can open the item from its URL.
+
+CollectionBuilder can already show a manifest that someone else publishes. This add-on makes the manifests for your own items, when the site is built, from the metadata CSV you already have:
+
+- **Manifests** ([IIIF Presentation 3](https://iiif.io/api/presentation/3.0/)) at `/iiif/3/<objectid>/manifest.json`, one per item. An item's images are found the way CollectionBuilder lists them: the item's `object_location`, or for a compound object the `object_location` of each child row, in order. No new columns are needed. The other fields in `_data/config-metadata.csv` become the manifest's metadata.
+- **An item page layout** that shows the manifest in Universal Viewer, with a link to the manifest and a button to open it in Mirador.
+- **Optional zoom for large images**: a Rake task writes [IIIF Image API](https://iiif.io/api/image/3.0/) level 0 files (a few fixed sizes, and tiles for images over 4000 px), so viewers can zoom into maps and scrolls. Static files only: GitHub Pages or any web server can host them.
+- **Images on another IIIF server** (a library's or a university's) can be used too: put the image's `info.json` URL in `object_location`.
+
+The work is done by the Jekyll plugin and Rake task of the [static_iiif](https://github.com/nakamura196/static_iiif) gem. Its README has the full list of settings.
+
+This cb-add-on contains:
+
+| File | What it does |
+| --- | --- |
+| `_layouts/item/iiif.html` | item page layout: the item's manifest in Universal Viewer, and the download buttons |
+| `_includes/feature/iiif-viewer.html` | Universal Viewer for any manifest, on item pages or content pages |
+| `rakelib/generate_iiif.rake` | `rake generate_iiif`: optional level 0 image files for zooming |
+
+## How To Use
+
+Add to CB-CSV project:
+
+- Start a CollectionBuilder-CSV project (or use your existing one!).
+- Download this add-on to your computer (click "Code" > "Download ZIP", then unzip package).
+- Copy all contents in the add-on (all files and folders except "README.md", "README.ja.md" and "LICENSE") and paste into your CollectionBuilder-CSV project. The folder structure in this add-on should match up with your CB-CSV template, adding new files in the correct places (do not delete or overwrite anything in your existing CB project!).
+- Make the two edits in [Changes to Existing Files](#changes-to-existing-files) below (`Gemfile` and `_config.yml`), then run `bundle install`.
+
+Build the site as usual. The manifests are written into `_site/iiif/3/`.
+
+### Add to Item Pages
+
+In your metadata CSV, set `display_template` to `iiif` for the items to show in the viewer:
+
+```
+objectid,parentid,title,object_location,display_template
+map001,,Campus map,/objects/map001.jpg,iiif
+```
+
+For a compound object, set `iiif` on the parent row. Its child rows keep their own display templates.
+
+An item gets a manifest when it has images in the site's `objects` folder. An item with a `manifest` field (a manifest published elsewhere) is shown from that field instead. An item with neither is shown like the `image` layout.
+
+### Embed on Content Page
+
+Use the include on any page, with the `objectid` of an item, or the URL of any manifest:
+
+```liquid
+{% include feature/iiif-viewer.html objectid="map001" %}
+{% include feature/iiif-viewer.html manifest="https://iiif.wellcomecollection.org/presentation/v3/b18035723" height="500" id="uv2" %}
+```
+
+Check the comments at the top of "_includes/feature/iiif-viewer.html" for the options.
+
+### Zoom into Large Images (optional)
+
+Without this step the manifests point at the image files themselves, which is enough for ordinary photographs. For large images (maps, scrolls, spreads with small print), install the libvips command-line tools (`brew install vips` on macOS, `apt-get install libvips-tools` on Ubuntu) and run:
+
+```sh
+rake generate_iiif
+```
+
+It writes `objects/iiif/3/<name>/` for each image in `objects/`. Commit these folders. Run it again after adding images: images that are up to date are skipped. The manifests use these folders automatically on the next build.
+
+Check the comments at the top of "rakelib/generate_iiif.rake" for the options. Tiles add many files: measure the site (`du -shL _site`) if it is near your host's size limit (1 GB on GitHub Pages).
+
+### Images on Another IIIF Server (optional)
+
+If your images are already on a IIIF image server, write each image's `info.json` URL in `object_location` (in the item's row, or in each child row of a compound object):
+
+```
+objectid,parentid,title,object_location,display_template
+doc001,,A letter,https://images.example.org/iiif/2/doc001_0001/info.json,iiif
+```
+
+A manifest needs each image's size, so read the info.json files once:
+
+```sh
+bundle exec static-iiif sizes
+```
+
+This writes `_iiif/services.csv`. Commit it, and run the command again after adding images (it reads only the new ones). At build time the plugin also fills in `image_small` and `image_thumb` from the server, so the rest of CollectionBuilder (browse cards, download button) keeps working.
+
+## Changes to Existing Files
+
+1. `Gemfile`, at the end:
+
+   ```ruby
+   # static IIIF: manifests at build time (static-iiif_cb-add-on)
+   group :jekyll_plugins do
+     gem 'static_iiif', git: 'https://github.com/nakamura196/static_iiif.git', ref: 'cec422e87192b33c8136c9b6f6fff7a268115d7c', require: 'static_iiif/jekyll'
+   end
+   ```
+
+   The `ref` is version 0.5.2 of the gem.
+
+2. `_config.yml`, anywhere (for example after `metadata:`):
+
+   ```yaml
+   # IIIF manifests for the items (static-iiif_cb-add-on)
+   static_iiif:
+     manifests:
+       language: en
+       summary: description
+       rights: rightsstatement
+       homepage: items/%{objectid}.html
+       provider: true
+       metadata_skip: [title, description, rightsstatement]
+   ```
+
+   Change `language` to the language of your field names (`display_name` in `_data/config-metadata.csv`). The [static_iiif README](https://github.com/nakamura196/static_iiif#images-in-the-site) explains these and the other settings.
+
+The manifests carry the site's full address (`url` + `baseurl` in `_config.yml`), as IIIF requires. Set `url` before you publish. `jekyll serve` uses `http://localhost:4000` by itself; open the site at that address, not at `127.0.0.1`, or the viewer will be sent to another address.
+
+## Example
+
+- [cb-theme-test](https://nakamura196.github.io/cb-theme-test/) ([repository](https://github.com/nakamura196/cb-theme-test)): CB-CSV's demo collection with the same setup. The compound object [demo_013](https://nakamura196.github.io/cb-theme-test/items/demo_013.html) uses the `iiif` layout; its manifest is at [/iiif/3/demo_013/manifest.json](https://nakamura196.github.io/cb-theme-test/iiif/3/demo_013/manifest.json). Most images in the demo data are on other websites, so the site copies a few of them into `objects/`.
+- [cb-ja-demo](https://nakamura196.github.io/cb-ja-demo/) ([repository](https://github.com/nakamura196/cb-ja-demo)): a Japanese/English collection, with a large tiled map.
+
+## License
+
+Code: MIT (see [LICENSE](LICENSE)).
+Documentation (this README and README.ja.md): [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+The static_iiif gem is MIT. Universal Viewer (loaded from jsDelivr) is MIT.
