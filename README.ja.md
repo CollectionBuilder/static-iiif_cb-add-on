@@ -36,7 +36,7 @@ CB-CSV のプロジェクトに足す:
 - CollectionBuilder-CSV のプロジェクトを用意します（既にあるものでも構いません）。
 - このアドオンを手元に落とします（「Code」>「Download ZIP」を押し、展開します）。
 - アドオンの中身（「README.md」「README.ja.md」「LICENSE」以外のすべてのファイルとフォルダ）を、CollectionBuilder-CSV のプロジェクトにコピーします。フォルダ構成は CB-CSV と同じなので、新しいファイルが正しい場所に足されます（既存のファイルを消したり上書きしたりしないでください）。
-- 下の [既存ファイルへの変更](#既存ファイルへの変更) にある 2 か所（`Gemfile` と `_config.yml`）を書き換え、`bundle install` を実行します。
+- 下の [既存ファイルへの変更](#既存ファイルへの変更) にある 1 か所（`Gemfile`）を書き換え、`bundle install` を実行します。
 
 あとはいつもどおりビルドします。マニフェストは `_site/iiif/3/` に書き出されます。
 
@@ -72,7 +72,7 @@ map001,,構内図,/objects/map001.jpg,iiif
 rake generate_iiif
 ```
 
-`objects/` の画像ごとに `objects/iiif/3/<名前>/` ができます。このフォルダもコミットします。画像を足したら、もう一度実行します（作成済みの画像は飛ばします）。次のビルドから、マニフェストはこのフォルダを使います。
+`objects/` の画像のうち、メタデータの CSV の `object_location` に書かれている画像ごとに `objects/iiif/3/<名前>/` ができます（CSV に載っていないテンプレートのサンプル画像は飛ばします）。このフォルダもコミットします（CB-CSV の `.gitignore` には最初から `objects/` が入っているので、その行を消すか `git add -f objects/` を使ってください）。画像を足したら、もう一度実行します（作成済みの画像は飛ばします）。次のビルドから、マニフェストはこのフォルダを使います。
 
 指定できる項目は「rakelib/generate_iiif.rake」の冒頭のコメントにあります。タイルはファイルの数が多くなります。置き場所の容量の上限（GitHub Pages は 1GB）に近いときは、`du -shL _site` で大きさを測ってください。
 
@@ -100,27 +100,21 @@ bundle exec static-iiif sizes
    ```ruby
    # static IIIF: manifests at build time (static-iiif_cb-add-on)
    group :jekyll_plugins do
-     gem 'static_iiif', git: 'https://github.com/nakamura196/static_iiif.git', ref: 'cec422e87192b33c8136c9b6f6fff7a268115d7c', require: 'static_iiif/jekyll'
+     gem 'static_iiif', git: 'https://github.com/nakamura196/static_iiif.git', tag: 'v0.5.3', require: 'static_iiif/jekyll'
    end
    ```
 
-   `ref` は gem の版 0.5.2 です。
+`_config.yml` の変更は不要です。CollectionBuilder-CSV のサイト（`_data/config-metadata.csv` があるサイト）では、`summary: description`、`rights: rightsstatement`、`homepage: items/%{objectid}.html`、`provider: true`、`metadata_skip: [title, description, rightsstatement]` が既定で使われます（`_config.yml` に `lang:` があれば、それが項目名の言語になります）。
 
-2. `_config.yml` のどこかに（たとえば `metadata:` の後に）:
+項目名（`_data/config-metadata.csv` の `display_name`）の言語やほかの設定を変えたいときだけ、`_config.yml` に書きます。
 
-   ```yaml
-   # IIIF manifests for the items (static-iiif_cb-add-on)
-   static_iiif:
-     manifests:
-       language: ja
-       summary: description
-       rights: rightsstatement
-       homepage: items/%{objectid}.html
-       provider: true
-       metadata_skip: [title, description, rightsstatement]
-   ```
+```yaml
+static_iiif:
+  manifests:
+    language: ja
+```
 
-   `language` は、項目名（`_data/config-metadata.csv` の `display_name`）の言語にします。ここにある設定とほかの設定は、[static_iiif の README](https://github.com/nakamura196/static_iiif#images-in-the-site) に説明があります。
+指定できる設定の一覧は、[static_iiif の README](https://github.com/nakamura196/static_iiif#images-in-the-site) に説明があります。
 
 マニフェストには、IIIF の決まりにより、サイトの完全な URL（`_config.yml` の `url` と `baseurl`）が入ります。公開する前に `url` を設定してください。`jekyll serve` は自動で `http://localhost:4000` を使います。ブラウザでもこのアドレスで開いてください。`127.0.0.1` で開くと、ビューアが別のアドレスを読みに行ってしまいます。
 

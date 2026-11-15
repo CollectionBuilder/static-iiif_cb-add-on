@@ -3,7 +3,8 @@
 ###############################################################################
 # TASK: generate_iiif   (static-iiif_cb-add-on)
 #
-# Optional. Makes IIIF Image API level 0 files for the images in "objects/":
+# Optional. Makes IIIF Image API level 0 files for the images in "objects/"
+# that are listed in the metadata CSV's object_location column:
 # a few fixed sizes of each image, and tiles for images larger than 4000 px on
 # the long side, in objects/iiif/3/<name>/. Viewers can then zoom into large
 # images without an image server. Without this task the manifests point at the

@@ -36,7 +36,7 @@ Add to CB-CSV project:
 - Start a CollectionBuilder-CSV project (or use your existing one!).
 - Download this add-on to your computer (click "Code" > "Download ZIP", then unzip package).
 - Copy all contents in the add-on (all files and folders except "README.md", "README.ja.md" and "LICENSE") and paste into your CollectionBuilder-CSV project. The folder structure in this add-on should match up with your CB-CSV template, adding new files in the correct places (do not delete or overwrite anything in your existing CB project!).
-- Make the two edits in [Changes to Existing Files](#changes-to-existing-files) below (`Gemfile` and `_config.yml`), then run `bundle install`.
+- Add the gem in [Changes to Existing Files](#changes-to-existing-files) below (`Gemfile`), then run `bundle install`.
 
 Build the site as usual. The manifests are written into `_site/iiif/3/`.
 
@@ -72,7 +72,7 @@ Without this step the manifests point at the image files themselves, which is en
 rake generate_iiif
 ```
 
-It writes `objects/iiif/3/<name>/` for each image in `objects/`. Commit these folders. Run it again after adding images: images that are up to date are skipped. The manifests use these folders automatically on the next build.
+It writes `objects/iiif/3/<name>/` for each image in `objects/` that is listed in your metadata CSV's `object_location` column (template sample images not in your CSV are skipped). Commit these folders (if your `.gitignore` came from CB-CSV and ignores `objects/`, remove that line or `git add -f objects/`). Run it again after adding images: images that are up to date are skipped. The manifests use these folders automatically on the next build.
 
 Check the comments at the top of "rakelib/generate_iiif.rake" for the options. Tiles add many files: measure the site (`du -shL _site`) if it is near your host's size limit (1 GB on GitHub Pages).
 
@@ -100,27 +100,21 @@ This writes `_iiif/services.csv`. Commit it, and run the command again after add
    ```ruby
    # static IIIF: manifests at build time (static-iiif_cb-add-on)
    group :jekyll_plugins do
-     gem 'static_iiif', git: 'https://github.com/nakamura196/static_iiif.git', ref: 'cec422e87192b33c8136c9b6f6fff7a268115d7c', require: 'static_iiif/jekyll'
+     gem 'static_iiif', git: 'https://github.com/nakamura196/static_iiif.git', tag: 'v0.5.3', require: 'static_iiif/jekyll'
    end
    ```
 
-   The `ref` is version 0.5.2 of the gem.
+No edit to `_config.yml` is required: in a CollectionBuilder-CSV site (`_data/config-metadata.csv` present), `static_iiif` automatically maps `summary: description`, `rights: rightsstatement`, `homepage: items/%{objectid}.html`, `provider: true`, and `metadata_skip: [title, description, rightsstatement]` (and uses `lang:` from `_config.yml`, if set, as the language of the field labels).
 
-2. `_config.yml`, anywhere (for example after `metadata:`):
+To set the language of the field labels (`display_name` in `_data/config-metadata.csv`) or override any other option, add an optional `static_iiif:` block in `_config.yml`:
 
-   ```yaml
-   # IIIF manifests for the items (static-iiif_cb-add-on)
-   static_iiif:
-     manifests:
-       language: en
-       summary: description
-       rights: rightsstatement
-       homepage: items/%{objectid}.html
-       provider: true
-       metadata_skip: [title, description, rightsstatement]
-   ```
+```yaml
+static_iiif:
+  manifests:
+    language: en
+```
 
-   Change `language` to the language of your field names (`display_name` in `_data/config-metadata.csv`). The [static_iiif README](https://github.com/nakamura196/static_iiif#images-in-the-site) explains these and the other settings.
+The [static_iiif README](https://github.com/nakamura196/static_iiif#images-in-the-site) explains all available settings.
 
 The manifests carry the site's full address (`url` + `baseurl` in `_config.yml`), as IIIF requires. Set `url` before you publish. `jekyll serve` uses `http://localhost:4000` by itself; open the site at that address, not at `127.0.0.1`, or the viewer will be sent to another address.
 
