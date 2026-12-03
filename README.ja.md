@@ -19,7 +19,7 @@ CollectionBuilder は、ほかの機関が公開しているマニフェスト�
 - **大きな画像の拡大（任意）**。Rake タスクが [IIIF Image API](https://iiif.io/api/image/3.0/) のレベル 0 のファイル（決まった数種の大きさと、長辺 4000px を超える画像のタイル）を作ります。地図や絵巻をビューアで拡大できます。中身はただのファイルなので、GitHub Pages でもふつうの Web サーバでも置けます。
 - **ほかの IIIF サーバの画像**（図書館や大学のもの）も使えます。`object_location` に、その画像の `info.json` の URL を書きます。
 
-処理をしているのは [static_iiif](https://github.com/nakamura196/static_iiif) という gem の Jekyll プラグインと Rake タスクです。設定の一覧は、その README にあります。
+処理をしているのは [static_iiif](https://github.com/nakamura196/static_iiif) というライブラリの Jekyll プラグインと Rake タスクです。`_plugins/static_iiif/` に写してあるので、gem を入れる必要はありません。設定の一覧は、その README にあります。
 
 このアドオンに入っているもの:
 
@@ -27,7 +27,8 @@ CollectionBuilder は、ほかの機関が公開しているマニフェスト�
 | --- | --- |
 | `_layouts/item/iiif.html` | 資料ページのレイアウト。資料のマニフェストを Universal Viewer で表示し、ダウンロードのボタンを付ける |
 | `_includes/feature/iiif-viewer.html` | 任意のマニフェストを表示する Universal Viewer。資料ページでもふつうのページでも使える |
-| `rakelib/generate_iiif.rake` | `rake generate_iiif`。拡大用のレベル 0 の画像ファイルを作る（任意） |
+| `rakelib/generate_iiif.rake` | `rake generate_iiif`。拡大用のレベル 0 の画像ファイルを作る（任意）。`rake iiif_sizes`。ほかの IIIF サーバの画像の大きさを読む |
+| `_plugins/static_iiif/` | static_iiif ライブラリの写し（[写したライブラリ](#写したライブラリ) を参照） |
 
 ## 使い方
 
@@ -35,8 +36,8 @@ CB-CSV のプロジェクトに足す:
 
 - CollectionBuilder-CSV のプロジェクトを用意します（既にあるものでも構いません）。
 - このアドオンを手元に落とします（「Code」>「Download ZIP」を押し、展開します）。
-- アドオンの中身（「README.md」「README.ja.md」「LICENSE」以外のすべてのファイルとフォルダ）を、CollectionBuilder-CSV のプロジェクトにコピーします。フォルダ構成は CB-CSV と同じなので、新しいファイルが正しい場所に足されます（既存のファイルを消したり上書きしたりしないでください）。
-- 下の [既存ファイルへの変更](#既存ファイルへの変更) にある 1 か所（`Gemfile`）を書き換え、`bundle install` を実行します。
+- アドオンの中身（「README.md」「README.ja.md」「CLAUDE.md」「LICENSE」以外のすべてのファイルとフォルダ）を、CollectionBuilder-CSV のプロジェクトにコピーします。フォルダ構成は CB-CSV と同じなので、新しいファイルが正しい場所に足されます（既存のファイルを消したり上書きしたりしないでください）。
+- ほかに必要な作業はありません。`Gemfile` は書き換えません（[既存ファイルへの変更](#既存ファイルへの変更) を参照）。
 
 あとはいつもどおりビルドします。マニフェストは `_site/iiif/3/` に書き出されます。
 
@@ -88,21 +89,16 @@ doc001,,書状,https://images.example.org/iiif/2/doc001_0001/info.json,iiif
 マニフェストには画像の大きさが要るので、一度だけ info.json を読みます。
 
 ```sh
-bundle exec static-iiif sizes
+rake iiif_sizes
 ```
 
 `_iiif/services.csv` ができるので、コミットします。画像を足したら、もう一度実行します（新しい画像だけを読みます）。ビルドのときに、空の `image_small` と `image_thumb` もサーバの画像で埋めるので、CollectionBuilder のほかの部分（一覧のカード、ダウンロードのボタン）もそのまま動きます。
 
 ## 既存ファイルへの変更
 
-1. `Gemfile` の末尾に:
+ありません。ライブラリは `_plugins/static_iiif/` から読み込まれます。Rake タスクは `rake` を使いますが、CB-CSV の `Gemfile` に最初から入っています。
 
-   ```ruby
-   # static IIIF: manifests at build time (static-iiif_cb-add-on)
-   group :jekyll_plugins do
-     gem 'static_iiif', git: 'https://github.com/nakamura196/static_iiif.git', tag: 'v0.5.3', require: 'static_iiif/jekyll'
-   end
-   ```
+**このアドオンの以前の版から更新するとき**: 以前の版では `Gemfile` に `static_iiif` の gem を書く手順がありました。その行（`group :jekyll_plugins do ... gem 'static_iiif' ... end` の部分）を消し、`bundle install` を実行してください。残すと、Jekyll がライブラリを 2 回読み込みます。
 
 `_config.yml` の変更は不要です。CollectionBuilder-CSV のサイト（`_data/config-metadata.csv` があるサイト）では、`summary: description`、`rights: rightsstatement`、`homepage: items/%{objectid}.html`、`provider: true`、`metadata_skip: [title, description, rightsstatement]` が既定で使われます（`_config.yml` に `lang:` があれば、それが項目名の言語になります）。
 
@@ -118,6 +114,10 @@ static_iiif:
 
 マニフェストには、IIIF の決まりにより、サイトの完全な URL（`_config.yml` の `url` と `baseurl`）が入ります。公開する前に `url` を設定してください。`jekyll serve` は自動で `http://localhost:4000` を使います。ブラウザでもこのアドレスで開いてください。`127.0.0.1` で開くと、ビューアが別のアドレスを読みに行ってしまいます。
 
+## 写したライブラリ
+
+`_plugins/static_iiif/` は [static_iiif](https://github.com/nakamura196/static_iiif) gem の写しです。版はその中の `README.md` に書いてあります。このフォルダのファイルは直さないでください。直したいところがあれば、static_iiif に issue か pull request を送ってください。更新するときは、このアドオンの新しい版の同じフォルダと丸ごと入れ替えます（static_iiif を手元に置いて `ruby script/vendor_jekyll.rb <サイトのフォルダ>` を実行しても同じです）。
+
 ## 使用例
 
 - [cb-theme-test](https://nakamura196.github.io/cb-theme-test/)（[リポジトリ](https://github.com/nakamura196/cb-theme-test)）: CB-CSV のデモのコレクションに同じ設定を足したもの。複合資料 [demo_013](https://nakamura196.github.io/cb-theme-test/items/demo_013.html) が `iiif` レイアウトです。マニフェストは [/iiif/3/demo_013/manifest.json](https://nakamura196.github.io/cb-theme-test/iiif/3/demo_013/manifest.json) にあります。デモのデータの画像は大半がほかのサイトにあるので、いくつかを `objects/` に写してあります。
@@ -127,4 +127,4 @@ static_iiif:
 
 コード: MIT（[LICENSE](LICENSE) を参照）。
 文書（この README と README.md）: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。
-static_iiif gem は MIT です。Universal Viewer（jsDelivr から読み込み）は MIT です。
+static_iiif ライブラリ（`_plugins/static_iiif/`）は MIT です。Universal Viewer（jsDelivr から読み込み）は MIT です。
