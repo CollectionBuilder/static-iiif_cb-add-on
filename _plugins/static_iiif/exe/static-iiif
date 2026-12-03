@@ -1,0 +1,99 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "json"
+require "optparse"
+require "yaml"
+require_relative "../lib/static_iiif"
+
+USAGE = <<~TEXT
+  Usage: static-iiif generate INPUT_DIR OUTPUT_DIR [options]
+
+  Writes IIIF Image API 3 level 0 files for every image in INPUT_DIR into
+  OUTPUT_DIR/<name>/ (name = file name without extension, lowercased).
+  With --base-url, also writes each info.json (the Jekyll plugin does this
+  at build time instead, so leave it out for Jekyll sites).
+  With --v2-dir, also writes Image API 2 folders there, as links into the
+  version 3 ones (--v2-base-url gives their public URL for info.json).
+
+  Usage: static-iiif sizes [METADATA_CSV...] [options]
+
+  For images on another IIIF server (an info.json URL in object_location):
+  reads each info.json once and keeps the sizes in _iiif/services.csv, which
+  the Jekyll plugin reads to write the manifests. Run it in the site folder;
+  without METADATA_CSV it takes _data/<metadata>.csv from _config.yml.
+  Images already in the file are not read again (--refresh reads all).
+  For JPEG and PNG files in the site, it also keeps their sizes in
+  _iiif/images.csv, so the site can be built without the image files.
+TEXT
+
+opts = { sizes: StaticIIIF::Level0::DEFAULTS[:sizes], tile_threshold: StaticIIIF::Level0::DEFAULTS[:tile_threshold],
+         tile_size: StaticIIIF::Level0::DEFAULTS[:tile_size], force: false }
+parser = OptionParser.new do |o|
+  o.banner = USAGE
+  o.on("--sizes LIST", "widths to make, comma separated (default #{opts[:sizes].join(',')})") { |v| opts[:sizes] = v.split(",") }
+  o.on("--tile-threshold PX", Integer, "tile images whose long side exceeds PX; 0 = never (default #{opts[:tile_threshold]})") { |v| opts[:tile_threshold] = v }
+  o.on("--tile-size PX", Integer, "tile width (default #{opts[:tile_size]})") { |v| opts[:tile_size] = v }
+  o.on("--base-url URL", "public URL of OUTPUT_DIR; writes info.json files") { |v| opts[:base_url] = v.chomp("/") }
+  o.on("--v2-dir DIR", "also write Image API 2 folders into DIR") { |v| opts[:v2_dir] = v }
+  o.on("--v2-base-url URL", "public URL of the --v2-dir folder; writes its info.json files") { |v| opts[:v2_base_url] = v.chomp("/") }
+  o.on("--force", "redo images that are up to date") { opts[:force] = true }
+  o.on("--out FILE", "sizes: the file to write (default: static_iiif: services: in _config.yml, or _iiif/services.csv)") { |v| opts[:out] = v }
+  o.on("--column NAME", "sizes: the column with the info.json URLs (default object_location)") { |v| opts[:column] = v }
+  o.on("--jobs N", Integer, "sizes: requests at a time (default 4)") { |v| opts[:jobs] = v }
+  o.on("--refresh", "sizes: read every info.json again") { opts[:refresh] = true }
+  o.on("-v", "--version") { puts StaticIIIF::VERSION; exit }
+end
+parser.parse!
+command = ARGV.shift
+
+if command == "sizes"
+  config = File.file?("_config.yml") ? (YAML.safe_load_file("_config.yml", aliases: true) || {}) : {}
+  settings = config["static_iiif"].is_a?(Hash) ? config["static_iiif"] : {}
+  tables = ARGV.empty? && config["metadata"] ? ["_data/#{config['metadata']}.csv"] : ARGV
+  abort "static-iiif sizes: give the metadata CSV, or run it in a site folder with `metadata:` in _config.yml." if tables.empty?
+  out = opts[:out] || settings["services"] || "_iiif/services.csv"
+  local = StaticIIIF::LocalSizes.update(StaticIIIF::LocalSizes.paths_from_csv(tables), settings["image_sizes"] || "_iiif/images.csv")
+  puts "Images in the site: read #{local[:read]}, kept #{local[:kept]} (file not here), unknown #{local[:missing].size}"
+  local[:missing].first(5).each { |path| warn "No file and no known size: #{path}" }
+
+  urls = StaticIIIF::Services.urls_from_csv(tables, column: opts[:column] || "object_location")
+  exit(local[:missing].empty? ? 0 : 1) if urls.empty?
+
+  puts "#{urls.size} info.json URLs in #{tables.join(', ')}"
+  result = StaticIIIF::Services.update(urls, out, jobs: opts[:jobs] || 4, refresh: opts[:refresh])
+  result[:renamed].each { |url, id| warn "Note: #{url} calls itself #{id}; the URL in the metadata is used" }
+  result[:failed].each { |url, message| warn "Failed: #{url} (#{message})" }
+  puts "Read #{result[:fetched]}, already known #{result[:reused]}, failed #{result[:failed].size}. " \
+       "#{result[:written] ? 'Wrote' : 'No change to'} #{out}"
+  puts "Run it again to retry the failed ones; items with them get no manifest until then." unless result[:failed].empty?
+  exit(result[:failed].empty? && local[:missing].empty? ? 0 : 1)
+end
+
+unless command == "generate" && ARGV.size == 2
+  warn parser.help
+  exit 1
+end
+abort "static-iiif: libvips is required (e.g. `brew install vips` or `apt-get install libvips-tools`)." unless StaticIIIF::Vips.available?
+
+input, output = ARGV
+level0 = StaticIIIF::Level0.new(sizes: opts[:sizes], tile_threshold: opts[:tile_threshold], tile_size: opts[:tile_size])
+level0.generate_dir(input, output, force: opts[:force], v2_output_dir: opts[:v2_dir]) do |src, dir, meta|
+  if meta
+    puts "Created: #{dir} (#{meta['width']}x#{meta['height']}#{meta['tiles'] ? ', tiles' : ''}) from #{src}"
+  else
+    puts "Skipping: #{dir} is up to date"
+  end
+  meta ||= StaticIIIF::Level0.read_meta(dir)
+  next unless meta
+
+  name = File.basename(dir)
+  if opts[:base_url]
+    info = StaticIIIF::ImageInfo.v3(meta, "#{opts[:base_url]}/#{name}")
+    File.write(File.join(dir, "info.json"), "#{JSON.pretty_generate(info)}\n")
+  end
+  if opts[:v2_dir] && opts[:v2_base_url]
+    info = StaticIIIF::ImageInfo.v2(meta, "#{opts[:v2_base_url]}/#{name}")
+    File.write(File.join(opts[:v2_dir], name, "info.json"), "#{JSON.pretty_generate(info)}\n")
+  end
+end
