@@ -36,7 +36,7 @@ Add to CB-CSV project:
 
 - Start a CollectionBuilder-CSV project (or use your existing one!).
 - Download this add-on to your computer (click "Code" > "Download ZIP", then unzip package).
-- Copy all contents in the add-on (all files and folders except "README.md", "README.ja.md", "CLAUDE.md" and "LICENSE") and paste into your CollectionBuilder-CSV project. The folder structure in this add-on should match up with your CB-CSV template, adding new files in the correct places (do not delete or overwrite anything in your existing CB project!).
+- Copy all contents in the add-on (all files and folders except "README.md", "README.ja.md", "CLAUDE.md", "LICENSE" and the ".github" folder) and paste into your CollectionBuilder-CSV project. The folder structure in this add-on should match up with your CB-CSV template, adding new files in the correct places (do not delete or overwrite anything in your existing CB project!).
 - Nothing else is needed: the `Gemfile` is not changed (see [Changes to Existing Files](#changes-to-existing-files)).
 
 Build the site as usual. The manifests are written into `_site/iiif/3/`.
@@ -116,7 +116,7 @@ The manifests carry the site's full address (`url` + `baseurl` in `_config.yml`)
 
 ## The copied library
 
-`_plugins/static_iiif/` is a copy of the [static_iiif](https://github.com/nakamura196/static_iiif) gem; its `README.md` names the version. Do not edit these files: send fixes to static_iiif (issue or pull request). To update, replace the whole folder with the one in the latest version of this add-on (or run `ruby script/vendor_jekyll.rb <your site>` in a checkout of static_iiif).
+`_plugins/static_iiif/` is a copy of the [static_iiif](https://github.com/nakamura196/static_iiif) gem; its `README.md` names the version. Do not edit these files: send fixes to static_iiif (issue or pull request). To update, replace the whole folder with the one in the latest version of this add-on (or run `ruby script/vendor_jekyll.rb <your site>` in a checkout of static_iiif). The `copies` workflow (`.github/workflows/copies.yml`) checks on every pull request that the copy still matches that version of the gem.
 
 ## Example
 

@@ -1,0 +1,25 @@
+# Checks that the copied files still match the gem they were copied from.
+# The gems are the source of truth: never edit the copies here; fix the gem,
+# then refresh the copy with the gem's own tool (see README).
+name: copies
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        with:
+          ruby-version: "3.3"
+      - name: _plugins/static_iiif/ matches the static_iiif gem
+        run: |
+          version=$(sed -n "1s/^# static_iiif \([0-9][0-9.]*\) .*/\1/p" _plugins/static_iiif/README.md)
+          test -n "$version" || { echo "No version in _plugins/static_iiif/README.md"; exit 1; }
+          git -c advice.detachedHead=false clone --quiet --depth 1 --branch "v$version" https://github.com/nakamura196/static_iiif.git "$RUNNER_TEMP/static_iiif"
+          ruby "$RUNNER_TEMP/static_iiif/script/vendor_jekyll.rb" . --check

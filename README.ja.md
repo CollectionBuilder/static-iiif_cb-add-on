@@ -36,7 +36,7 @@ CB-CSV のプロジェクトに足す:
 
 - CollectionBuilder-CSV のプロジェクトを用意します（既にあるものでも構いません）。
 - このアドオンを手元に落とします（「Code」>「Download ZIP」を押し、展開します）。
-- アドオンの中身（「README.md」「README.ja.md」「CLAUDE.md」「LICENSE」以外のすべてのファイルとフォルダ）を、CollectionBuilder-CSV のプロジェクトにコピーします。フォルダ構成は CB-CSV と同じなので、新しいファイルが正しい場所に足されます（既存のファイルを消したり上書きしたりしないでください）。
+- アドオンの中身（「README.md」「README.ja.md」「CLAUDE.md」「LICENSE」と「.github」フォルダ以外のすべてのファイルとフォルダ）を、CollectionBuilder-CSV のプロジェクトにコピーします。フォルダ構成は CB-CSV と同じなので、新しいファイルが正しい場所に足されます（既存のファイルを消したり上書きしたりしないでください）。
 - ほかに必要な作業はありません。`Gemfile` は書き換えません（[既存ファイルへの変更](#既存ファイルへの変更) を参照）。
 
 あとはいつもどおりビルドします。マニフェストは `_site/iiif/3/` に書き出されます。
@@ -116,7 +116,7 @@ static_iiif:
 
 ## 写したライブラリ
 
-`_plugins/static_iiif/` は [static_iiif](https://github.com/nakamura196/static_iiif) gem の写しです。版はその中の `README.md` に書いてあります。このフォルダのファイルは直さないでください。直したいところがあれば、static_iiif に issue か pull request を送ってください。更新するときは、このアドオンの新しい版の同じフォルダと丸ごと入れ替えます（static_iiif を手元に置いて `ruby script/vendor_jekyll.rb <サイトのフォルダ>` を実行しても同じです）。
+`_plugins/static_iiif/` は [static_iiif](https://github.com/nakamura196/static_iiif) gem の写しです。版はその中の `README.md` に書いてあります。このフォルダのファイルは直さないでください。直したいところがあれば、static_iiif に issue か pull request を送ってください。更新するときは、このアドオンの新しい版の同じフォルダと丸ごと入れ替えます（static_iiif を手元に置いて `ruby script/vendor_jekyll.rb <サイトのフォルダ>` を実行しても同じです）。プルリクエストのたびに、`copies` のワークフロー（`.github/workflows/copies.yml`）が、写しがその版の gem と同じかを確かめます。
 
 ## 使用例
 

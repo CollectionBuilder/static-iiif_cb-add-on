@@ -1,0 +1,10 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # Supply-chain guard: skip versions published in the last few days.
+    # (github-actions takes default-days only; semver-*-days make the whole file invalid.)
+    cooldown:
+      default-days: 5
