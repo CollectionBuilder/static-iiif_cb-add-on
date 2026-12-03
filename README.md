@@ -36,7 +36,7 @@ Add to CB-CSV project:
 
 - Start a CollectionBuilder-CSV project (or use your existing one!).
 - Download this add-on to your computer (click "Code" > "Download ZIP", then unzip package).
-- Copy all contents in the add-on (all files and folders except "README.md", "README.ja.md" and "LICENSE") and paste into your CollectionBuilder-CSV project. The folder structure in this add-on should match up with your CB-CSV template, adding new files in the correct places (do not delete or overwrite anything in your existing CB project!).
+- Copy all contents in the add-on (all files and folders except "README.md", "README.ja.md", "CLAUDE.md" and "LICENSE") and paste into your CollectionBuilder-CSV project. The folder structure in this add-on should match up with your CB-CSV template, adding new files in the correct places (do not delete or overwrite anything in your existing CB project!).
 - Nothing else is needed: the `Gemfile` is not changed (see [Changes to Existing Files](#changes-to-existing-files)).
 
 Build the site as usual. The manifests are written into `_site/iiif/3/`.
