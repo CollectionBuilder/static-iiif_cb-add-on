@@ -8,6 +8,9 @@
     made for the `objectid` option; on an item page, the item's `manifest` field, then the
     manifest made for the item. If there is none, nothing is shown.
 
+    When the manifest is the one made from a compound object's child rows, a link to
+    `<item>.html#<child objectid>` (as the search page makes) opens the viewer at that child's image.
+
     E.G. --> {% include feature/iiif-viewer.html objectid="demo_013" %}
     E.G. --> {% include feature/iiif-viewer.html manifest="https://iiif.wellcomecollection.org/presentation/v3/b18035723" height="500" %}
 
@@ -20,6 +23,8 @@
 
 {% endcomment %}
 {%- assign iiif_manifest_url = include.manifest -%}
+{%- assign iiif_made = nil -%}
+{%- assign iiif_item_id = include.objectid | default: page.objectid -%}
 {%- if include.objectid -%}
 {%- assign iiif_made = include.objectid | iiif_manifest -%}
 {%- assign iiif_manifest_url = iiif_manifest_url | default: iiif_made -%}
@@ -33,6 +38,21 @@
 {%- if iiif_manifest_url and iiif_manifest_url != "" -%}
 {%- assign iiif_manifest_url = iiif_manifest_url | relative_url -%}
 {%- assign uv_id = include.id | default: "uv" -%}
+{%- comment -%} The child objectids in the order of the canvases, if the manifest was made from the
+child rows. Uses the same columns and the same test as the plugin (a child with an image). {%- endcomment -%}
+{%- assign iiif_parts = "" | split: "" -%}
+{%- if iiif_made and iiif_made != "" and iiif_manifest_url == iiif_made and site.static_iiif.local_images != false -%}
+{%- assign iiif_parent_col = site.static_iiif.parent_column | default: "parentid" -%}
+{%- assign iiif_image_col = site.static_iiif.image_column | default: "object_location" -%}
+{%- assign iiif_info_col = site.static_iiif.info_column | default: "static_iiif_info" -%}
+{%- for iiif_row in site.data[site.metadata] -%}
+{%- if iiif_row[iiif_parent_col] == iiif_item_id -%}
+{%- unless iiif_row[iiif_image_col] == blank and iiif_row[iiif_info_col] == blank -%}
+{%- assign iiif_parts = iiif_parts | push: iiif_row.objectid -%}
+{%- endunless -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endif -%}
 {%- unless iiif_uv_loaded -%}
 {%- assign iiif_uv_loaded = true -%}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/universalviewer@4.4.4/dist/uv.css"/>
@@ -51,6 +71,26 @@
     {%- endunless %}
 </div>
 <script>
-    UV.init({{ uv_id | jsonify }}, { manifest: {{ iiif_manifest_url | jsonify }} });
+(function () {
+    var manifest = {{ iiif_manifest_url | jsonify }};
+    var parts = {{ iiif_parts | jsonify }};
+    // The canvas of the child that the address names after "#" (-1 if none).
+    function canvasOfHash() {
+        var id = location.hash.slice(1);
+        try { id = decodeURIComponent(id); } catch (e) {}
+        return parts.indexOf(id);
+    }
+    var start = canvasOfHash();
+    var uv = UV.init({{ uv_id | jsonify }}, start > 0 ? { manifest: manifest, canvasIndex: start } : { manifest: manifest });
+    if (parts.length > 0) {
+        window.addEventListener("hashchange", function () {
+            var i = canvasOfHash();
+            // UV 4 has no public call for this (set() changes the image but not the page number
+            // or the thumbnails), so send the event that its own thumbnails send.
+            var ext = uv && uv._assignedContentHandler && uv._assignedContentHandler.extension;
+            if (i >= 0 && ext && ext.extensionHost) ext.extensionHost.publish("canvasIndexChange", i);
+        });
+    }
+})();
 </script>
 {%- endif -%}

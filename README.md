@@ -54,6 +54,8 @@ For a compound object, set `iiif` on the parent row. Its child rows keep their o
 
 An item gets a manifest when it has images in the site's `objects` folder. An item with a `manifest` field (a manifest published elsewhere) is shown from that field instead. An item with neither is shown like the `image` layout.
 
+For a compound object, a link to `items/<item>.html#<child objectid>` (the form the search page uses for child rows) opens the viewer at that child's image.
+
 ### Embed on Content Page
 
 Use the include on any page, with the `objectid` of an item, or the URL of any manifest:
